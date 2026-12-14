@@ -1,0 +1,23 @@
+name: Ruby compatibility
+
+on:
+  pull_request:
+    paths:
+      - .ruby-version
+      - Gemfile
+      - Gemfile.lock
+      - Dockerfile
+      - .github/workflows/ruby.yml
+      - .github/workflows/kamal-deploy.yml
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build production image and precompile assets
+        run: docker build -t mmsite .
+      - run: docker run --rm mmsite ruby -v

@@ -24,6 +24,11 @@ development:
   <<: *default
   url: <%= ENV["DATABASE_DEV_URL"] %>
 
+# An explicit URL keeps Rails from merging an unrelated DATABASE_URL.
+test:
+  <<: *default
+  url: postgresql:///mmsite_test
+
 production:
   <<: *default
   url: <%= ENV["DATABASE_PROD_URL"] %>
