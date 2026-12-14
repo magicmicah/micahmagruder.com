@@ -1,6 +1,7 @@
-name: Kamal Deploy
+name: CI and Kamal Deploy
 
 on:
+  pull_request:
   push:
     branches: [ main ]
   workflow_dispatch:
@@ -10,12 +11,58 @@ on:
         required: true
         default: 'Manual trigger'
 
+permissions:
+  contents: read
+
 jobs:
+  ci:
+    runs-on: ubuntu-26.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+      - run: bundle exec kamal version
+      - run: bin/brakeman --no-pager
+      - run: bundle exec bundle-audit check --update
+      - run: sudo apt-get update && sudo apt-get install -y libvips
+      - run: bin/importmap audit
+      - run: bin/rubocop -f github
+      - run: bin/rails db:test:prepare test
+        env:
+          RAILS_ENV: test
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+
   deploy:
+    needs: ci
+    if: >-
+      needs.ci.result == 'success' &&
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && !github.event.deleted) ||
+       github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-26.04
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
+      with:
+        ref: ${{ github.sha }}
+    - name: Verify main branch and deployment commit
+      run: |
+        test "$GITHUB_REF" = refs/heads/main
+        test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
     - name: Set up Ruby
       uses: ruby/setup-ruby@v1
       with:
