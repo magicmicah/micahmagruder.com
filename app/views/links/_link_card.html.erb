@@ -12,7 +12,7 @@
     </div>
     <div class="link-header">
       <h2 class="link-title">
-        <%= link_to link.title, link.url, target: "_blank", rel: "noopener" %>
+        <%= link_to_if link.http_url.present?, link.title, link.http_url, target: "_blank", rel: "noopener" %>
       </h2>
     </div>
     <% if link.comment.present? %>

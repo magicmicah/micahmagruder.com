@@ -1,6 +1,6 @@
 class PagesController < ApplicationController
   before_action :set_page, only: %i[show edit update destroy]
-  allow_unauthenticated_access(only: [:show])
+  allow_unauthenticated_access(only: [ :show ])
 
   # GET /pages
   def index

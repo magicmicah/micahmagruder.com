@@ -3,7 +3,7 @@ class Link < ApplicationRecord
   has_many :tags, through: :link_tags
 
   validates :title, presence: true, length: { maximum: 500 }
-  validates :url, presence: true, format: { with: URI::DEFAULT_PARSER.make_regexp(%w[http https]), message: "must be a valid URL" }
+  validate :validate_url
 
   # Virtual attribute for tags (following Post pattern)
   attr_accessor :tag_names
@@ -59,6 +59,13 @@ class Link < ApplicationRecord
     nil
   end
 
+  def http_url
+    uri = URI.parse(url.to_s)
+    url if uri.is_a?(URI::HTTP) && uri.host.present?
+  rescue URI::InvalidURIError
+    nil
+  end
+
   def domain
     URI.parse(url).host&.sub(/^www\./, "")
   rescue URI::InvalidURIError
@@ -66,6 +73,10 @@ class Link < ApplicationRecord
   end
 
   private
+
+  def validate_url
+    errors.add(:url, "must be a valid HTTP or HTTPS URL") unless http_url
+  end
 
   def assign_tags
     return unless tag_names

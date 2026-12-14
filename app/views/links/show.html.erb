@@ -30,7 +30,7 @@
   <% end %>
 
   <div class="link-url">
-    <%= link_to @link.url, @link.url, target: "_blank", rel: "noopener" %>
+    <%= link_to_if @link.http_url.present?, @link.url, @link.http_url, target: "_blank", rel: "noopener" %>
   </div>
 
   <% if @link.comment.present? %>
