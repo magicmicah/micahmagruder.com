@@ -33,11 +33,12 @@ jobs:
         with:
           ruby-version: .ruby-version
           bundler-cache: true
+      - run: bundle exec kamal version
       - run: bin/brakeman --no-pager
       - run: bundle exec bundle-audit check --update
+      - run: sudo apt-get update && sudo apt-get install -y libvips
       - run: bin/importmap audit
       - run: bin/rubocop -f github
-      - run: sudo apt-get update && sudo apt-get install -y libvips
       - run: bin/rails db:test:prepare test
         env:
           RAILS_ENV: test
