@@ -25,11 +25,6 @@ class PostsController < ApplicationController
 
   # GET /posts/1 or /posts/1.json
   def show
-    @posts = if authenticated?
-      Post.all
-    else
-      Post.visible
-    end
   end
 
   # GET /posts/new
@@ -84,7 +79,8 @@ class PostsController < ApplicationController
   private
     # Use callbacks to share common setup or constraints between actions.
     def set_post
-      @post = Post.find(params.expect(:id))
+      posts = authenticated? ? Post.all : Post.visible
+      @post = posts.find(params.expect(:id))
     end
 
     # Only allow a list of trusted parameters through.
