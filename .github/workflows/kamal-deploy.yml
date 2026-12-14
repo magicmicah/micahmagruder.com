@@ -46,9 +46,6 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: postgres
 
-      - name: Deliberate failure to validate gate
-        run: exit 1
-
   deploy:
     needs: ci
     if: needs.ci.result == 'success' && github.event_name == 'pull_request'
