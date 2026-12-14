@@ -2,10 +2,12 @@
 
 one:
   title: Visible Title
+  slug: visible-title
   visible: true
   published_on: 2025-01-01
 
 two:
   title: Not Visible Title
+  slug: not-visible-title
   visible: false
   published_on: 2025-01-01
