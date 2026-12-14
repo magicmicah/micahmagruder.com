@@ -48,10 +48,41 @@ jobs:
 
   deploy:
     needs: ci
-    if: needs.ci.result == 'success' && github.event_name == 'pull_request'
+    if: >-
+      needs.ci.result == 'success' &&
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && !github.event.deleted) ||
+       github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+    - name: Checkout code
+      uses: actions/checkout@v7
+      with:
+        ref: ${{ github.sha }}
+    - name: Verify main branch and deployment commit
+      run: |
+        test "$GITHUB_REF" = refs/heads/main
+        test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: .ruby-version
+        bundler-cache: true
+    - name: Tailscale Up
+      uses: tailscale/github-action@v4
+      with:
+        oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+        oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+        tags: tag:prodweb
+        ping: ovh-docker01
+    - uses: webfactory/ssh-agent@v0.10.0
+      with:
+        ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+    - name: Deploy command
+      run: bundle exec kamal deploy
+      env:
+        RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
+        KAMAL_REGISTRY_USERNAME: ${{ secrets.DOCKER_REGISTRY_USER }}
+        KAMAL_REGISTRY_PASSWORD: ${{ secrets.DOCKER_REGISTRY_KEY }}
+        DATABASE_PROD_URL: ${{ secrets.DATABASE_PROD_URL }}
+        RAILS_ENV: production
