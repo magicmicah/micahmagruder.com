@@ -5,7 +5,7 @@ This README would normally document whatever steps are necessary to get the appl
 Things you may want to cover:
 
 * Ruby version
-Stuck to version 3.2.2 for now. 
+Install Ruby 4.0.10 and run `bundle install` with Bundler 4.0.20. The Gemfile, CI and Kamal Deploy read `.ruby-version`. Keep the Dockerfile default in sync when upgrading Ruby.
 
 * System dependencies
 Need postgres installed

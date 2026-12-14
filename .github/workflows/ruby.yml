@@ -1,0 +1,46 @@
+name: Ruby compatibility
+
+on:
+  pull_request:
+    paths:
+      - .ruby-version
+      - Gemfile
+      - Gemfile.lock
+      - Dockerfile
+      - .github/workflows/ruby.yml
+      - .github/workflows/kamal-deploy.yml
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    runs-on: ubuntu-26.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+      - run: bundle exec kamal version
+      - run: sudo apt-get update && sudo apt-get install -y libvips
+      - run: bin/rails db:test:prepare test
+        env:
+          RAILS_ENV: test
+          DATABASE_URL: postgres://postgres:postgres@localhost/mmsite_test
+
+  production:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build production image and precompile assets
+        run: docker build -t mmsite .
+      - run: docker run --rm mmsite ruby -v
