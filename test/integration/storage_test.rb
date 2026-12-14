@@ -126,6 +126,121 @@ class StorageTest < ActionDispatch::IntegrationTest
     previous&.delete
   end
 
+  test "cleared and stale embeds do not authorize access and current bodies survive missing rows" do
+    sign_in
+    start_upload
+    transfer PNG
+    delete session_path
+    html = ActionText::Attachment.from_attachable(@blob).to_html
+    posts(:two).update!(body: html)
+    published = posts(:one)
+    published.update!(body: html)
+    published.update!(body: "")
+    assert_empty published.reload.body.embeds
+    get rails_blob_path(@blob)
+    assert_response :not_found
+
+    published.update!(body: html)
+    published.body.update_column(:body, "<div>Edited</div>")
+    assert published.reload.body.embeds.attached?
+    get rails_storage_proxy_path(@blob)
+    assert_response :not_found
+
+    published.body.update_columns(body: "", updated_at: 8.days.ago)
+    PendingStorageDeletion.sweep
+    assert_empty published.reload.body.embeds
+    assert_equal PNG, @blob.reload.download
+
+    published.body.update_column(:body, html)
+    ActiveStorage::Attachment.where(blob_id: @blob.id).delete_all
+    get rails_blob_path(@blob)
+    assert_response :redirect
+    @blob.update_column(:created_at, 8.days.ago)
+    PendingStorageDeletion.sweep
+    assert_equal PNG, @blob.reload.download
+  end
+
+  test "standalone links are inventoried without leaking URLs or authorizing downloads" do
+    sign_in
+    start_upload
+    transfer PNG
+    delete session_path
+    url = rails_blob_url(@blob)
+    posts(:one).update!(body: %(<a href="#{url}">File</a>))
+    posts(:two).update!(body: ActionText::Attachment.from_attachable(@blob, url: url).to_html)
+    page = Page.create!(title: "Legacy", slug: "legacy", content_html: %(<img src="#{rails_storage_proxy_path(@blob)}">))
+    link = Link.create!(title: "Original", url: url)
+    assert_no_difference "ActiveStorage::Attachment.count" do
+      assert_equal [ "Post##{posts(:one).id}.body", "Page##{page.id}.content_html", "Link##{link.id}.url" ].sort,
+        LegacyAttachmentInventory.each.to_a.sort
+    end
+    get url
+    assert_response :not_found
+  end
+
+  test "a staged transfer repairs partial files and refuses corrupt retries" do
+    sign_in
+    start_upload
+    path = @blob.service.path_for(@blob.key)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.binwrite(path, "partial")
+    File.binwrite("#{path}.upload", "interrupted")
+    transfer PNG
+    assert_response :no_content
+    assert_equal PNG, @blob.download
+    assert_not File.exist?("#{path}.upload")
+
+    transfer PNG.byteslice(0...-1) + "x"
+    assert_response :unprocessable_content
+    assert_equal PNG, @blob.download
+    transfer PNG
+    assert_response :no_content
+  end
+
+  test "interrupted streaming leaves no published or staging file" do
+    sign_in
+    start_upload
+    input = StringIO.new(PNG)
+    def input.readpartial(*)
+      raise IOError, "interrupted"
+    end
+
+    assert_raises(IOError) { EditorUpload.publish!(@blob, input) }
+    assert_not @blob.service.exist?(@blob.key)
+    assert_not @blob.service.exist?("#{@blob.key}.upload")
+    transfer PNG
+    assert_response :no_content
+  end
+
+  test "failed variant removal keeps durable work for a later sweep" do
+    sign_in
+    start_upload
+    transfer PNG
+    @blob.update_column(:created_at, 8.days.ago)
+    variant = @blob.variant(resize_to_limit: [ 8, 8 ]).processed.image.blob
+    directory = @blob.service.path_for("variants/#{@blob.key}/")
+    FileUtils.mkdir_p(directory)
+    File.binwrite(File.join(directory, "preview"), PNG)
+    PendingStorageDeletion.claim(@blob.id, 7.days.ago)
+    assert_empty variant.reload.attachments
+    pending = PendingStorageDeletion.find_by!(key: @blob.key)
+    def pending.remove_variants!(_directory)
+      raise Errno::EACCES
+    end
+
+    assert_raises(Errno::EACCES) { pending.remove_files! }
+    assert_not @blob.service.exist?(@blob.key)
+    assert PendingStorageDeletion.exists?(pending.id)
+    assert File.directory?(directory)
+    variant.update_column(:created_at, 8.days.ago)
+    PendingStorageDeletion.sweep
+    assert_not File.exist?(directory)
+    assert_not variant.service.exist?(variant.key)
+    assert_empty PendingStorageDeletion.all
+  ensure
+    variant&.delete
+  end
+
   private
     def sign_in
       post session_path, params: { email_address: users(:one).email_address, password: "password" }
