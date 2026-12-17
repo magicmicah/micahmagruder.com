@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_02_21_201500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -97,6 +97,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_02_21_201500) do
     t.boolean "show_in_nav", default: false, null: false
     t.text "content_html"
     t.index ["slug"], name: "index_pages_on_slug", unique: true
+  end
+
+  create_table "pending_storage_deletions", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "service_name", null: false
   end
 
   create_table "post_tags", force: :cascade do |t|
