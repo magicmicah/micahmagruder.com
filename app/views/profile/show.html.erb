@@ -20,11 +20,22 @@
   <div class="post-form profile-section">
     <h2>Account</h2>
     <%= form_with model: @user, url: profile_path, method: :patch, class: "form-grid" do |form| %>
+      <% if @user.errors.any? %>
+        <div role="alert">
+          <% @user.errors.full_messages.each do |message| %>
+            <p><%= message %></p>
+          <% end %>
+        </div>
+      <% end %>
       <div class="form-field">
         <%= form.label :email_address, "Email" %>
         <%= form.email_field :email_address, class: "text-input" %>
       </div>
 
+      <div class="form-field">
+        <%= label_tag :email_current_password, "Current password (required to change email)" %>
+        <%= password_field_tag :current_password, nil, id: "email_current_password", class: "text-input", autocomplete: "current-password" %>
+      </div>
       <div class="form-actions">
         <%= form.submit "Update Email", class: "btn" %>
       </div>
