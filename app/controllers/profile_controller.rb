@@ -8,7 +8,12 @@ class ProfileController < ApplicationController
 
   # PATCH /profile
   def update
-    if @user.update(profile_params)
+    @user.assign_attributes(profile_params)
+    if @user.will_save_change_to_email_address? &&
+        (params[:current_password].blank? || !@user.authenticate(params[:current_password]))
+      @user.errors.add(:base, "Current password is required and must be correct to change your email.")
+      render :show, status: :unprocessable_entity
+    elsif @user.save
       redirect_to profile_path, notice: "Profile updated successfully."
     else
       render :show, status: :unprocessable_entity
