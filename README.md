@@ -43,6 +43,23 @@ Require branches to be up to date, block force pushes and deletions, and
 restrict bypasses. Leave `deploy` and the path-filtered Docker check
 `production` optional because they don't run on every PR.
 
+## Bookmark URLs
+
+Bookmarks require an absolute HTTP or HTTPS URL with a valid DNS hostname,
+localhost name, or IPv4/IPv6 address. ASCII hostname labels, including punycode,
+may contain internal hyphens; a trailing DNS dot is accepted. Raw whitespace and
+ASCII control characters are rejected, and values are stored without trimming
+or rewriting. Browser and JSON writes share the model validator.
+
+Existing rows are not rewritten. A legacy URL that fails validation is displayed
+as text, and its URL must be corrected before saving edits. The repository's
+bookmark seeds use ordinary HTTPS URLs; production rows should be checked on a
+protected database copy before rollout, without logging their URLs:
+
+```ruby
+Link.find_each { |link| puts link.id unless link.http_url }
+```
+
 * Services (job queues, cache servers, search engines, etc.)
 
 * Deployment instructions

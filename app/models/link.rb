@@ -1,3 +1,5 @@
+require "ipaddr"
+
 class Link < ApplicationRecord
   has_many :link_tags, dependent: :destroy
   has_many :tags, through: :link_tags
@@ -60,9 +62,12 @@ class Link < ApplicationRecord
   end
 
   def http_url
-    uri = URI.parse(url.to_s)
-    url if uri.is_a?(URI::HTTP) && uri.host.present?
-  rescue URI::InvalidURIError
+    # Check the stored value before parsing; never trim or extract a URL from it.
+    return if url.blank? || url.match?(/[\x00-\x20\x7f]/)
+
+    uri = URI.parse(url)
+    url if uri.is_a?(URI::HTTP) && valid_hostname?(uri.hostname) && uri.port.between?(0, 65535)
+  rescue URI::InvalidURIError, IPAddr::InvalidAddressError
     nil
   end
 
@@ -73,6 +78,22 @@ class Link < ApplicationRecord
   end
 
   private
+
+  def valid_hostname?(host)
+    return false if host.blank?
+    return IPAddr.new(host).ipv6? if host.include?(":")
+
+    hostname = host.delete_suffix(".")
+    return false if hostname.empty? || hostname.length > 253
+    return IPAddr.new(hostname).ipv4? if hostname.match?(/\A[0-9.]+\z/)
+
+    labels = hostname.split(".", -1)
+    return false if labels.last.match?(/\A[0-9]+\z/)
+
+    labels.all? do |label|
+      label.match?(/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z/i)
+    end
+  end
 
   def validate_url
     errors.add(:url, "must be a valid HTTP or HTTPS URL") unless http_url
