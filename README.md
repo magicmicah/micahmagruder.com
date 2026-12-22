@@ -18,6 +18,8 @@ Need postgres installed
 
 ## Running the tests
 
+Run the test suite against a disposable PostgreSQL database, never a production database.
+
 Install PostgreSQL and libvips. Use a local PostgreSQL role with permission to
 create databases. Rails uses the dedicated database `mmsite_test` and ignores
 `DATABASE_URL` for tests. The default connection uses your local socket and
